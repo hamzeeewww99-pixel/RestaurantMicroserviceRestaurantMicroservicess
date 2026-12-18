@@ -1,0 +1,100 @@
+﻿@model CustomerDashboardViewModel
+@{
+    ViewData["Title"] = "Клиент";
+    var firstRestaurantId = Model.Restaurants.FirstOrDefault()?.Id;
+}
+
+<div class="page-heading">
+    <div><span class="eyebrow">ДОСТАВКА ЕДЫ</span><h1>Добро пожаловать, @User.Identity?.Name</h1><p>Выберите ресторан, добавьте любимые блюда в корзину и оформите заказ.</p></div>
+    <div class="heading-icon">🥡</div>
+</div>
+
+@if (!Model.Restaurants.Any())
+{
+    <div class="section-card"><h2>Рестораны</h2><p class="text-muted mb-0">Рестораны пока не найдены. Проверьте работу службы ресторанов.</p></div>
+}
+else
+{
+    <section class="restaurant-picker mb-4">
+        <div class="section-title"><div><span class="eyebrow">ВЫБЕРИТЕ РЕСТОРАН</span><h2>Наши рестораны</h2></div></div>
+        <div class="restaurant-tabs" id="restaurant-tabs">
+            @foreach (var restaurant in Model.Restaurants)
+            {
+                <button type="button" class="restaurant-tab @(restaurant.Id == firstRestaurantId ? "active" : "")" data-restaurant-id="@restaurant.Id">@restaurant.Name</button>
+            }
+        </div>
+    </section>
+
+    <div class="row g-4 align-items-start">
+        <div class="col-12 col-xl-8">
+            @foreach (var restaurant in Model.Restaurants)
+            {
+                <section class="menu-grid @(restaurant.Id == firstRestaurantId ? "" : "d-none")" data-restaurant-menu="@restaurant.Id">
+                    <div class="section-title menu-heading"><div><span class="eyebrow">МЕНЮ РЕСТОРАНА</span><h2>@restaurant.Name</h2></div></div>
+                    @if (!restaurant.MenuItems.Any(m => m.IsAvailable))
+                    {
+                        <div class="section-card"><p class="text-muted mb-0">В этом ресторане пока нет доступных блюд.</p></div>
+                    }
+                    else
+                    {
+                        <div class="meal-grid">
+                            @foreach (var item in restaurant.MenuItems.Where(m => m.IsAvailable))
+                            {
+                                var imageUrl = string.IsNullOrWhiteSpace(item.ImageUrl) ? $"/images/menu/{restaurant.Id}/{item.Id}.jpg" : item.ImageUrl;
+                                <article class="meal-card">
+                                    <div class="meal-image-wrap">
+                                        <img class="meal-image" src="@imageUrl" alt="@item.Name" loading="lazy" onerror="this.hidden=true;this.nextElementSibling.hidden=false;" />
+                                        <div class="meal-image-placeholder" hidden>🍽️</div>
+                                    </div>
+                                    <div class="meal-info">
+                                        <h3>@item.Name</h3>
+                                        <div class="meal-card-bottom"><strong>@item.Price.ToString("0.00") ₽</strong><button type="button" class="btn btn-primary btn-add-cart" data-restaurant-id="@restaurant.Id" data-restaurant-name="@restaurant.Name" data-item-id="@item.Id" data-item-name="@item.Name" data-item-price="@item.Price.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-item-image="@imageUrl">+ Добавить</button></div>
+                                    </div>
+                                </article>
+                            }
+                        </div>
+                    }
+                </section>
+            }
+        </div>
+
+        <div class="col-12 col-xl-4">
+            <aside class="cart-card" id="shopping-cart">
+                <div class="cart-title"><h2>🛒 Корзина</h2><span class="count-pill" id="cart-count">0</span></div>
+                <p class="small text-muted" id="cart-restaurant-name">Добавьте блюда из меню</p>
+                <div id="cart-items" class="cart-items"><div class="cart-empty">Корзина пока пуста</div></div>
+                <div class="cart-total"><span>Итого</span><strong id="cart-total">0.00 ₽</strong></div>
+                <form asp-action="PlaceOrder" method="post" id="checkout-form">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="restaurantId" id="checkout-restaurant-id" />
+                    <div id="cart-hidden-items"></div>
+                    <label class="form-label" for="deliveryAddress">Адрес доставки</label>
+                    <input class="form-control mb-3" id="deliveryAddress" name="deliveryAddress" maxlength="250" placeholder="Владимир, Россия" required />
+                    <button class="btn btn-primary w-100" type="submit" id="checkout-button" disabled>Оформить заказ</button>
+                </form>
+                <p class="small text-muted mt-3 mb-0">Оплата регистрируется в тестовом режиме со статусом Pending. Реальная платёжная система не подключена.</p>
+            </aside>
+        </div>
+    </div>
+}
+
+<div class="section-card mt-4">
+    <div class="section-title"><div><span class="eyebrow">ИСТОРИЯ ЗАКАЗОВ</span><h2>Мои заказы</h2></div><span class="count-pill">@Model.Orders.Count</span></div>
+    @if (!Model.Orders.Any())
+    {
+        <div class="empty-state"><div class="empty-icon">🧾</div><h3>Заказов пока нет</h3><p>Ваши оформленные заказы будут отображаться здесь.</p></div>
+    }
+    else
+    {
+        <div class="table-responsive"><table class="table align-middle data-table"><thead><tr><th>Номер</th><th>Блюда</th><th>Адрес</th><th>Сумма</th><th>Статус</th><th>Дата</th></tr></thead><tbody>
+        @foreach (var order in Model.Orders)
+        {
+            <tr><td class="fw-bold">#@order.Id</td><td>@string.Join(", ", order.Items.Select(i => $"{i.MenuItemName} × {i.Quantity}"))</td><td>@order.DeliveryAddress</td><td class="fw-semibold">@order.Total.ToString("0.00") ₽</td><td><span class="status-pill">@order.Status</span></td><td>@order.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td></tr>
+        }
+        </tbody></table></div>
+    }
+</div>
+
+@section Scripts {
+    <script src="~/js/customer-menu.js" asp-append-version="true"></script>
+}

@@ -1,0 +1,39 @@
+﻿
+@model CourierDashboardViewModel
+@{
+    ViewData["Title"] = "Курьер";
+}
+<div class="page-heading">
+    <div><span class="eyebrow">COURIER SPACE</span><h1>Добро пожаловать, @(Model.Courier?.Name ?? User.Identity?.Name)</h1><p>Просматривайте назначенные заказы и обновляйте статус доставки.</p></div>
+    <div class="heading-icon">🛵</div>
+</div>
+<div class="section-card">
+    <div class="section-title"><div><span class="eyebrow">MY DELIVERIES</span><h2>Назначенные доставки</h2></div><span class="count-pill">Количество доставок: @Model.Deliveries.Count</span></div>
+    @if (!Model.Deliveries.Any())
+    {
+        <div class="empty-state"><div class="empty-icon">📦</div><h3>У вас пока нет назначенных доставок</h3><p>Здесь появятся заказы, назначенные вам администратором ресторана.</p></div>
+    }
+    else
+    {
+        @foreach (var item in Model.Deliveries)
+        {
+            <div class="delivery-card">
+                <div class="delivery-top"><strong>Доставка #@item.Delivery.Id · Заказ #@item.Delivery.OrderId</strong><span class="status-pill">@item.Delivery.Status</span></div>
+                <p class="mb-1">Адрес доставки: @item.Delivery.DeliveryAddress</p>
+                @if (item.Order is not null)
+                {
+                    <p class="text-muted small">Клиент: @item.Order.CustomerName · @string.Join(", ", item.Order.Items.Select(i => $"{i.MenuItemName} × {i.Quantity}"))</p>
+                }
+                @if (!string.Equals(item.Delivery.Status, "Delivered", StringComparison.OrdinalIgnoreCase))
+                {
+                    <form asp-action="UpdateDeliveryStatus" method="post" class="d-flex flex-wrap gap-2 mt-3">
+                        <input type="hidden" name="deliveryId" value="@item.Delivery.Id" />
+                        <select class="form-select form-select-sm status-select" name="status"><option value="PickedUp">Заказ получен</option><option value="OnTheWay">В пути</option><option value="Delivered">Доставлено</option></select>
+                        <button class="btn btn-sm btn-primary" type="submit">Сохранить статус</button>
+                    </form>
+                }
+                else { <div class="text-success small fw-semibold mt-2">Доставка завершена.</div> }
+            </div>
+        }
+    }
+</div>
